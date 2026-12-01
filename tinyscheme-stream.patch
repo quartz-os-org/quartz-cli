@@ -1,0 +1,31 @@
+--- scheme.c
++++ scheme.c
+@@ -1373,5 +1373,5 @@
+ static int file_interactive(scheme *sc) {
+- return sc->file_i==0 && sc->load_stack[0].rep.stdio.file==stdin
++ return sc->interactive_repl && sc->file_i==0 && sc->load_stack[0].rep.stdio.file==stdin
+      && sc->inport->_object._port->kind&port_file;
+ }
+ 
+@@ -2551,4 +2551,12 @@
+      case OP_T1LVL: /* top level */
++          /* A stream can reach EOF between forms. The EOF object is a
++             reader sentinel and must never enter the evaluator. */
++          if (sc->value == sc->EOF_OBJ) {
++               if (sc->file_i != 0)
++                    s_return(sc,sc->NIL);
++               sc->args = sc->NIL;
++               s_goto(sc,OP_QUIT);
++          }
+           sc->code = sc->value;
+           sc->inport=sc->save_inport;
+           s_goto(sc,OP_EVAL);
+@@ -4850,7 +4857,5 @@
+   sc->loadport=mk_port(sc,sc->load_stack);
+   sc->retcode=0;
+-  if(fin==stdin) {
+-    sc->interactive_repl=1;
+-  }
++  sc->interactive_repl=fin==stdin && isatty(fileno(fin));
+ 
+ #if SHOW_ERROR_LINE
